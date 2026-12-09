@@ -32,6 +32,7 @@ use mteu\SbomParser\Exception\ParseErrorDetail;
 use mteu\SbomParser\Exception\SbomParseException;
 use mteu\SbomParser\Parser\Configuration\CycloneDxParserOptions;
 use mteu\SbomParser\Parser\Mapping\EntityEnumConstructors;
+use mteu\SbomParser\Parser\Mapping\IkeV2TransformConstructors;
 
 /**
  * Type-Safe SBOM Parser.
@@ -66,6 +67,7 @@ final readonly class CycloneDxParser implements Parser
             ->registerConstructor(
                 static fn (string $value): \DateTimeImmutable => self::parseTimestamp($value),
                 ...(new EntityEnumConstructors())->list(),
+                ...(new IkeV2TransformConstructors())->list(),
             )
             ->registerKeyConverter(
                 static fn (string $key): string => self::SCHEMA_KEY_ALIASES[$key] ?? $key,

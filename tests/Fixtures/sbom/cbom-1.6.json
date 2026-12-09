@@ -1,0 +1,113 @@
+{
+	"bomFormat": "CycloneDX",
+	"specVersion": "1.6",
+	"version": 1,
+	"components": [
+		{
+			"type": "cryptographic-asset",
+			"bom-ref": "algorithm-aes",
+			"name": "AES-256-GCM",
+			"cryptoProperties": {
+				"assetType": "algorithm",
+				"algorithmProperties": {
+					"primitive": "ae",
+					"mode": "gcm"
+				}
+			}
+		},
+		{
+			"type": "cryptographic-asset",
+			"bom-ref": "algorithm-rsa",
+			"name": "RSA-2048",
+			"cryptoProperties": {
+				"assetType": "algorithm",
+				"algorithmProperties": {
+					"primitive": "pke"
+				}
+			}
+		},
+		{
+			"type": "cryptographic-asset",
+			"bom-ref": "algorithm-ecdh",
+			"name": "ECDH-P256",
+			"cryptoProperties": {
+				"assetType": "algorithm",
+				"algorithmProperties": {
+					"primitive": "key-agree",
+					"curve": "secp256r1"
+				}
+			}
+		},
+		{
+			"type": "cryptographic-asset",
+			"bom-ref": "certificate-example",
+			"name": "example.org",
+			"cryptoProperties": {
+				"assetType": "certificate",
+				"certificateProperties": {
+					"subjectName": "CN = example.org",
+					"issuerName": "CN = Example Issuing CA",
+					"notValidBefore": "2026-01-01T00:00:00Z",
+					"notValidAfter": "2027-01-01T00:00:00Z",
+					"signatureAlgorithmRef": "algorithm-rsa",
+					"subjectPublicKeyRef": "key-public",
+					"certificateFormat": "X.509",
+					"certificateExtension": "crt"
+				}
+			}
+		},
+		{
+			"type": "cryptographic-asset",
+			"bom-ref": "key-public",
+			"name": "RSA-2048 public key",
+			"cryptoProperties": {
+				"assetType": "related-crypto-material",
+				"relatedCryptoMaterialProperties": {
+					"type": "public-key",
+					"state": "active",
+					"algorithmRef": "algorithm-rsa",
+					"size": 2048,
+					"securedBy": {
+						"mechanism": "Software",
+						"algorithmRef": "algorithm-aes"
+					}
+				}
+			}
+		},
+		{
+			"type": "cryptographic-asset",
+			"bom-ref": "protocol-ikev2",
+			"name": "IKEv2",
+			"cryptoProperties": {
+				"assetType": "protocol",
+				"protocolProperties": {
+					"type": "ike",
+					"version": "2",
+					"ikev2TransformTypes": {
+						"encr": [
+							"algorithm-aes"
+						],
+						"prf": [
+							"algorithm-prf"
+						],
+						"integ": [
+							"algorithm-integ"
+						],
+						"ke": [
+							"algorithm-ecdh"
+						],
+						"esn": true,
+						"auth": [
+							"algorithm-rsa"
+						]
+					},
+					"cryptoRefArray": [
+						"algorithm-aes",
+						"algorithm-ecdh",
+						"algorithm-rsa"
+					]
+				}
+			}
+		}
+	]
+}

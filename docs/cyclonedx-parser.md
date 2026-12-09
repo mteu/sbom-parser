@@ -124,6 +124,51 @@ such as `vulnerabilities.2.analysis.state`.
 A VEX document may carry no `components` at all. It parses like any other
 document, and `Bom::hasComponents()` returns `false`.
 
+### Cryptographic Assets: [`CryptoProperties`](../src/Entity/CryptoProperties.php)
+
+A CBOM (Cryptography Bill of Materials) is a CycloneDX 1.6+ document whose
+components have the type `cryptographic-asset`. Each one carries
+`cryptoProperties`. Its `assetType` says which of the four property blocks
+is filled in:
+
+```php
+use mteu\SbomParser\Entity\ComponentType;
+use mteu\SbomParser\Entity\CryptoAssetType;
+
+foreach ($bom->findComponentsByType(ComponentType::CRYPTOGRAPHIC_ASSET) as $asset) {
+    $crypto = $asset->cryptoProperties;
+    $crypto?->oid;                                        // e.g. '2.16.840.1.101.3.4.1.46'
+
+    match ($crypto?->assetType) {
+        CryptoAssetType::ALGORITHM => $crypto->algorithmProperties?->nistQuantumSecurityLevel,
+        CryptoAssetType::CERTIFICATE => $crypto->certificateProperties?->notValidAfter,
+        CryptoAssetType::PROTOCOL => $crypto->protocolProperties?->cipherSuites,
+        CryptoAssetType::RELATED_CRYPTO_MATERIAL => $crypto->relatedCryptoMaterialProperties?->state,
+        null => null,
+    };
+}
+```
+
+Assets point to each other by `bom-ref`, for example a certificate to its
+public key in `CertificateProperties::$relatedCryptographicAssets`.
+
+1.7 deprecates several of the 1.6 references, such as
+`CertificateProperties::$signatureAlgorithmRef`. The parser keeps them, so a
+1.6 document loses nothing. The IKEv2 transforms are the exception: 1.6 lists
+them as bare references, 1.7 as objects. The parser maps a bare reference
+onto the `algorithm` of the object, so `IkeV2TransformTypes::$encr` and its
+siblings are lists of objects in both versions:
+
+```php
+foreach ($crypto?->protocolProperties?->ikev2TransformTypes?->encr ?? [] as $encryption) {
+    $encryption->name;          // e.g. 'ENCR_AES_GCM_16', null in a 1.6 document
+    $encryption->algorithm;     // bom-ref of the algorithm component
+}
+```
+
+`RelatedCryptoMaterialProperties::$value` can hold a key or secret in clear
+text, if the producer of the document put it there. Treat it as sensitive.
+
 ### Timestamps
 
 Every date field is a `\DateTimeImmutable` parsed from an RFC 3339 timestamp,

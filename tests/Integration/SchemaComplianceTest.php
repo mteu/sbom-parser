@@ -48,6 +48,8 @@ final class SchemaComplianceTest extends TestCase
         yield 'hand-authored 1.6 fixture validates against 1.6 schema' => ['bom-1.6.schema.json', 'bom-1.6-custom.json'];
         yield 'VEX 1.6 fixture validates against 1.6 schema' => ['bom-1.6.schema.json', 'vex-1.6.json'];
         yield 'VEX 1.6 fixture without components validates against 1.6 schema' => ['bom-1.6.schema.json', 'vex-1.6-without-components.json'];
+        yield 'CBOM 1.6 fixture validates against 1.6 schema' => ['bom-1.6.schema.json', 'cbom-1.6.json'];
+        yield 'CBOM 1.7 fixture validates against 1.7 schema' => ['bom-1.7.schema.json', 'cbom-1.7.json'];
     }
 
     #[Test]
