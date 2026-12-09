@@ -35,6 +35,10 @@ final readonly class CryptoProperties
     public function __construct(
         public CryptoAssetType $assetType,
         public ?AlgorithmProperties $algorithmProperties = null,
+        public ?CertificateProperties $certificateProperties = null,
+        public ?RelatedCryptoMaterialProperties $relatedCryptoMaterialProperties = null,
+        public ?ProtocolProperties $protocolProperties = null,
+        public ?string $oid = null,
     ) {
     }
 }

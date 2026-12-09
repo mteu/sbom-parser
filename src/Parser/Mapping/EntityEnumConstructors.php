@@ -25,7 +25,9 @@ namespace mteu\SbomParser\Parser\Mapping;
 
 use CuyZ\Valinor\Mapper\Tree\Message\MessageBuilder;
 use mteu\SbomParser\Entity\AggregateType;
+use mteu\SbomParser\Entity\CertificateLifecycleState;
 use mteu\SbomParser\Entity\CertificationLevel;
+use mteu\SbomParser\Entity\CommonCertificateExtensionName;
 use mteu\SbomParser\Entity\ComponentType;
 use mteu\SbomParser\Entity\CryptoAssetType;
 use mteu\SbomParser\Entity\CryptoFunction;
@@ -43,6 +45,9 @@ use mteu\SbomParser\Entity\LicenseType;
 use mteu\SbomParser\Entity\LifecyclePhase;
 use mteu\SbomParser\Entity\PatchType;
 use mteu\SbomParser\Entity\PatentAssertionType;
+use mteu\SbomParser\Entity\ProtocolType;
+use mteu\SbomParser\Entity\RelatedCryptoMaterialState;
+use mteu\SbomParser\Entity\RelatedCryptoMaterialType;
 use mteu\SbomParser\Entity\ReleaseType;
 use mteu\SbomParser\Entity\Vulnerability\AffectedStatus;
 use mteu\SbomParser\Entity\Vulnerability\ImpactAnalysisJustification;
@@ -69,7 +74,9 @@ final readonly class EntityEnumConstructors
     {
         return [
             static fn (string $value): AggregateType => AggregateType::tryFrom($value) ?? self::rejectUnknownValue(AggregateType::cases()),
+            static fn (string $value): CertificateLifecycleState => CertificateLifecycleState::tryFrom($value) ?? self::rejectUnknownValue(CertificateLifecycleState::cases()),
             static fn (string $value): CertificationLevel => CertificationLevel::tryFrom($value) ?? self::rejectUnknownValue(CertificationLevel::cases()),
+            static fn (string $value): CommonCertificateExtensionName => CommonCertificateExtensionName::tryFrom($value) ?? self::rejectUnknownValue(CommonCertificateExtensionName::cases()),
             static fn (string $value): ComponentType => ComponentType::tryFrom($value) ?? self::rejectUnknownValue(ComponentType::cases()),
             static fn (string $value): CryptoAssetType => CryptoAssetType::tryFrom($value) ?? self::rejectUnknownValue(CryptoAssetType::cases()),
             static fn (string $value): CryptoFunction => CryptoFunction::tryFrom($value) ?? self::rejectUnknownValue(CryptoFunction::cases()),
@@ -87,6 +94,9 @@ final readonly class EntityEnumConstructors
             static fn (string $value): LifecyclePhase => LifecyclePhase::tryFrom($value) ?? self::rejectUnknownValue(LifecyclePhase::cases()),
             static fn (string $value): PatchType => PatchType::tryFrom($value) ?? self::rejectUnknownValue(PatchType::cases()),
             static fn (string $value): PatentAssertionType => PatentAssertionType::tryFrom($value) ?? self::rejectUnknownValue(PatentAssertionType::cases()),
+            static fn (string $value): ProtocolType => ProtocolType::tryFrom($value) ?? self::rejectUnknownValue(ProtocolType::cases()),
+            static fn (string $value): RelatedCryptoMaterialState => RelatedCryptoMaterialState::tryFrom($value) ?? self::rejectUnknownValue(RelatedCryptoMaterialState::cases()),
+            static fn (string $value): RelatedCryptoMaterialType => RelatedCryptoMaterialType::tryFrom($value) ?? self::rejectUnknownValue(RelatedCryptoMaterialType::cases()),
             static fn (string $value): ReleaseType => ReleaseType::tryFrom($value) ?? self::rejectUnknownValue(ReleaseType::cases()),
             static fn (string $value): AffectedStatus => AffectedStatus::tryFrom($value) ?? self::rejectUnknownValue(AffectedStatus::cases()),
             static fn (string $value): ImpactAnalysisJustification => ImpactAnalysisJustification::tryFrom($value) ?? self::rejectUnknownValue(ImpactAnalysisJustification::cases()),

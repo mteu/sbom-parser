@@ -6,6 +6,7 @@
 | `bom-1.6-custom.json`                                          | Manually created fields the generator never emits, so parser tests can assert on schema-valid input. |
 | `vex-1.6.json`                                                 | Written by `mteu/vex`'s `CycloneDxVexWriter`, re-indented with tabs. No `serialNumber`, one id on two components, a `mteu:vex:justification` property. |
 | `vex-1.6-without-components.json`                              | Hand-written. A VEX document may carry vulnerabilities only. |
+| `cbom-1.6.json`, `cbom-1.7.json`                               | Hand-written. Cryptographic assets of every asset type. The 1.6 file uses the bare algorithm references that 1.7 deprecates. |
 
 Every fixture must be registered in
 `tests/Integration/SchemaComplianceTest::schemaFixtureProvider()`, so it is

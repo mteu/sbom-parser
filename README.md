@@ -10,8 +10,8 @@
 </div>
 
 CycloneDX SBOM (Software Bill of Materials) parser for PHP 8.3+. Supports
-[CycloneDX 1.4+ specifications](https://github.com/CycloneDX/specification) including components, vulnerabilities, and
-metadata with full immutable entity design using Valinor for type mapping.
+[CycloneDX 1.4+ specifications](https://github.com/CycloneDX/specification) including components, vulnerabilities,
+cryptographic assets (CBOM), and metadata with full immutable entity design using Valinor for type mapping.
 
 > [!NOTE]
 > The CycloneDX ecosystem provides an official PHP library
