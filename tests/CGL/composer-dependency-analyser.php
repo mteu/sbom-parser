@@ -35,6 +35,11 @@ $configuration
     ->addPathsToExclude([
         $rootPath . '/tests/CGL',
     ])
+    ->ignoreErrorsOnExtensionAndPaths(
+        'ext-posix',
+        [$rootPath . '/tests/Unit/Parser/CycloneDxParserTest.php'],
+        [ComposerDependencyAnalyser\Config\ErrorType::SHADOW_DEPENDENCY],
+    )
 ;
 
 return $configuration;
