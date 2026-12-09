@@ -43,6 +43,7 @@ const SCHEMA_FILES = [
     'bom-1.5.schema.json',
     'bom-1.6.schema.json',
     'bom-1.7.schema.json',
+    'cryptography-defs.schema.json',
     'jsf-0.82.schema.json',
     'spdx.schema.json',
 ];
