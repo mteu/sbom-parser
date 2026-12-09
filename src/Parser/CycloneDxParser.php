@@ -191,6 +191,11 @@ final readonly class CycloneDxParser implements Parser
      */
     private static function parseTimestamp(string $value): \DateTimeImmutable
     {
+        // createFromFormat() throws a \ValueError on a NUL byte instead of returning false, and Valinor lets it through.
+        if (str_contains($value, "\0")) {
+            throw self::invalidTimestamp();
+        }
+
         $dateTime = substr($value, 0, 19);
         $offset = substr($value, 19);
         $microseconds = '000000';
