@@ -709,8 +709,67 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
-    public function parseFromArrayHydratesLicenseChoices(): void
+    public function parseFromArrayHydratesLicenseObjects(): void
     {
+        $bom = $this->subject->parseFromArray([
+            'bomFormat' => 'CycloneDX',
+            'specVersion' => '1.7',
+            'components' => [
+                [
+                    'type' => 'library',
+                    'name' => 'licensed-component',
+                    'licenses' => [
+                        [
+                            'license' => ['id' => 'MIT'],
+                        ],
+                        [
+                            'license' => ['name' => 'Custom License'],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $licenses = $bom->components[0]->licenses ?? [];
+
+        self::assertCount(2, $licenses);
+        self::assertNotNull($licenses[0]->license);
+        self::assertSame('MIT', $licenses[0]->license->id);
+        self::assertFalse($licenses[0]->hasExpression());
+        self::assertNotNull($licenses[1]->license);
+        self::assertSame('Custom License', $licenses[1]->license->name);
+    }
+
+    #[Test]
+    public function parseFromArrayHydratesLicenseExpression(): void
+    {
+        $bom = $this->subject->parseFromArray([
+            'bomFormat' => 'CycloneDX',
+            'specVersion' => '1.7',
+            'components' => [
+                [
+                    'type' => 'library',
+                    'name' => 'licensed-component',
+                    'licenses' => [
+                        ['expression' => 'Apache-2.0 OR MIT'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $licenses = $bom->components[0]->licenses ?? [];
+
+        self::assertCount(1, $licenses);
+        self::assertTrue($licenses[0]->hasExpression());
+        self::assertSame('Apache-2.0 OR MIT', $licenses[0]->expression);
+        self::assertNull($licenses[0]->license);
+    }
+
+    #[Test]
+    public function parseFromArrayToleratesMixedLicenseChoiceShapes(): void
+    {
+        // The schema forbids mixing license objects and an expression in one
+        // list. The parser maps each entry on its own and accepts it anyway.
         $bom = $this->subject->parseFromArray([
             'bomFormat' => 'CycloneDX',
             'specVersion' => '1.7',
