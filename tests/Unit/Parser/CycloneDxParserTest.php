@@ -650,6 +650,151 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
+    public function parseFromArrayAcceptsDeeplyNestedComponents(): void
+    {
+        $parser = new CycloneDxParser(new CycloneDxParserOptions(maxNodes: 10000));
+
+        $deepComponent = [
+            'type' => 'library',
+            'name' => 'leaf',
+        ];
+
+        for ($i = 0; $i < 5; $i++) {
+            $deepComponent = [
+                'type' => 'library',
+                'name' => "level-{$i}",
+                'components' => [$deepComponent],
+            ];
+        }
+
+        $bom = $parser->parseFromArray([
+            'bomFormat' => 'CycloneDX',
+            'specVersion' => '1.6',
+            'components' => [$deepComponent],
+        ]);
+
+        self::assertSame('CycloneDX', $bom->bomFormat);
+    }
+
+    #[Test]
+    public function parseFromArrayRejectsDeeplyNestedComponentsExceedingNodeBudget(): void
+    {
+        $parser = new CycloneDxParser(new CycloneDxParserOptions(maxNodes: 150));
+
+        $deepComponent = [
+            'type' => 'library',
+            'name' => 'leaf',
+        ];
+
+        for ($i = 0; $i < 40; $i++) {
+            $deepComponent = [
+                'type' => 'library',
+                'name' => "level-{$i}",
+                'components' => [$deepComponent],
+            ];
+        }
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage('Decoded SBOM exceeds maximum node count');
+        $parser->parseFromArray([
+            'bomFormat' => 'CycloneDX',
+            'specVersion' => '1.6',
+            'components' => [$deepComponent],
+        ]);
+    }
+
+    #[Test]
+    public function parseFromFileAcceptsFileWithinDefaultFileSizeLimit(): void
+    {
+        $payload = '{"bomFormat":"CycloneDX","specVersion":"1.5"}';
+        $filePath = $this->tempOutputDir . '/within-limit.json';
+        file_put_contents($filePath, $payload);
+
+        $fileSize = filesize($filePath);
+        self::assertLessThanOrEqual(CycloneDxParserOptions::DEFAULT_MAX_FILE_SIZE, $fileSize);
+
+        $bom = $this->subject->parseFromFile($filePath);
+
+        self::assertSame('1.5', $bom->specVersion);
+    }
+
+    #[Test]
+    public function parseFromFileRejectsFileExceedingDefaultFileSizeLimit(): void
+    {
+        $maxFileSize = CycloneDxParserOptions::DEFAULT_MAX_FILE_SIZE;
+        $parser = new CycloneDxParser(new CycloneDxParserOptions(maxFileSize: $maxFileSize));
+
+        $fileSize = $maxFileSize + 1;
+        $padding = str_repeat('x', $fileSize);
+        $filePath = $this->tempOutputDir . '/exceeds-limit.json';
+        file_put_contents($filePath, $padding);
+
+        self::assertGreaterThan($maxFileSize, filesize($filePath));
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage('File too large');
+        $parser->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function parseFromJsonNeverThrowsUnhandledException(): void
+    {
+        $fuzzAttempts = 20;
+
+        for ($i = 0; $i < $fuzzAttempts; $i++) {
+            $random = random_bytes(32);
+            $json = (string) json_encode([
+                'bomFormat' => $random,
+                'specVersion' => bin2hex($random),
+                'metadata' => ['properties' => array_fill(0, 50, $random)],
+            ]);
+
+            try {
+                $this->subject->parseFromJson($json);
+            } catch (SbomParseException) {
+                continue;
+            } catch (\Throwable $e) {
+                self::fail(
+                    sprintf(
+                        'Unexpected %s thrown by parser: %s',
+                        $e::class,
+                        $e->getMessage(),
+                    ),
+                );
+            }
+        }
+    }
+
+    #[Test]
+    public function parseFromArrayNeverThrowsUnhandledExceptionForMalformedInputs(): void
+    {
+        $malformedInputs = [
+            ['bomFormat' => null, 'specVersion' => '1.5'],
+            ['bomFormat' => 'CycloneDX', 'specVersion' => null],
+            ['bomFormat' => 'CycloneDX', 'specVersion' => '1.5', 'components' => 'not-array'],
+            ['bomFormat' => 'CycloneDX', 'specVersion' => '1.5', 'metadata' => ['timestamp' => []]],
+        ];
+
+        foreach ($malformedInputs as $data) {
+            try {
+                $this->subject->parseFromArray($data);
+            } catch (SbomParseException) {
+                continue;
+            } catch (\Throwable $e) {
+                self::fail(
+                    sprintf(
+                        'Unexpected %s thrown for malformed input %s: %s',
+                        $e::class,
+                        json_encode($data),
+                        $e->getMessage(),
+                    ),
+                );
+            }
+        }
+    }
+
+
+    #[Test]
     public function parseFromArrayRenamesBomRefToBomRef(): void
     {
         $bom = $this->subject->parseFromArray([
