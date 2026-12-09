@@ -397,6 +397,45 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
+    public function parseFromFileRejectsAFifoWithoutBlocking(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('posix_mkfifo() is not available on this platform');
+        }
+
+        $filePath = $this->tempOutputDir . '/pipe.json';
+        self::assertTrue(posix_mkfifo($filePath, 0o600));
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage("Not a regular file: $filePath");
+        $this->subject->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function parseFromFileRejectsADirectoryWithAJsonName(): void
+    {
+        $filePath = $this->tempOutputDir . '/directory.json';
+        mkdir($filePath);
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage("Not a regular file: $filePath");
+        $this->subject->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function isValidSbomFileReturnsFalseForAFifo(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('posix_mkfifo() is not available on this platform');
+        }
+
+        $filePath = $this->tempOutputDir . '/pipe.json';
+        self::assertTrue(posix_mkfifo($filePath, 0o600));
+
+        self::assertFalse($this->subject->isValidSbomFile($filePath));
+    }
+
+    #[Test]
     public function parseFromFileThrowsExceptionForFileTooLarge(): void
     {
         $maxFileSize = 256;
