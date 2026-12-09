@@ -737,36 +737,40 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
-    public function parseFromJsonNeverThrowsUnhandledException(): void
+    public function parseFromJsonRejectsFuzzedDocumentsWithSbomParseException(): void
     {
         $fuzzAttempts = 20;
+        $rejected = 0;
 
         for ($i = 0; $i < $fuzzAttempts; $i++) {
-            $random = random_bytes(32);
+            $bytes = hash('sha256', (string) $i, true);
             $json = (string) json_encode([
-                'bomFormat' => $random,
-                'specVersion' => bin2hex($random),
-                'metadata' => ['properties' => array_fill(0, 50, $random)],
-            ]);
+                'bomFormat' => $bytes,
+                'specVersion' => bin2hex($bytes),
+                'metadata' => ['properties' => array_fill(0, 50, $bytes)],
+            ], JSON_INVALID_UTF8_SUBSTITUTE);
 
             try {
                 $this->subject->parseFromJson($json);
             } catch (SbomParseException) {
-                continue;
+                $rejected++;
             } catch (\Throwable $e) {
                 self::fail(
                     sprintf(
-                        'Unexpected %s thrown by parser: %s',
+                        'Unexpected %s thrown by parser for attempt %d: %s',
                         $e::class,
+                        $i,
                         $e->getMessage(),
                     ),
                 );
             }
         }
+
+        self::assertSame($fuzzAttempts, $rejected);
     }
 
     #[Test]
-    public function parseFromArrayNeverThrowsUnhandledExceptionForMalformedInputs(): void
+    public function parseFromArrayRejectsMalformedInputsWithSbomParseException(): void
     {
         $malformedInputs = [
             ['bomFormat' => null, 'specVersion' => '1.5'],
@@ -774,12 +778,13 @@ final class CycloneDxParserTest extends TestCase
             ['bomFormat' => 'CycloneDX', 'specVersion' => '1.5', 'components' => 'not-array'],
             ['bomFormat' => 'CycloneDX', 'specVersion' => '1.5', 'metadata' => ['timestamp' => []]],
         ];
+        $rejected = 0;
 
         foreach ($malformedInputs as $data) {
             try {
                 $this->subject->parseFromArray($data);
             } catch (SbomParseException) {
-                continue;
+                $rejected++;
             } catch (\Throwable $e) {
                 self::fail(
                     sprintf(
@@ -791,8 +796,9 @@ final class CycloneDxParserTest extends TestCase
                 );
             }
         }
-    }
 
+        self::assertSame(count($malformedInputs), $rejected);
+    }
 
     #[Test]
     public function parseFromArrayRenamesBomRefToBomRef(): void
