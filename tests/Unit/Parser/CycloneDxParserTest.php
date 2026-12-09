@@ -397,6 +397,45 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
+    public function parseFromFileRejectsAFifoWithoutBlocking(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('posix_mkfifo() is not available on this platform');
+        }
+
+        $filePath = $this->tempOutputDir . '/pipe.json';
+        self::assertTrue(posix_mkfifo($filePath, 0o600));
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage("Not a regular file: $filePath");
+        $this->subject->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function parseFromFileRejectsADirectoryWithAJsonName(): void
+    {
+        $filePath = $this->tempOutputDir . '/directory.json';
+        mkdir($filePath);
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage("Not a regular file: $filePath");
+        $this->subject->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function isValidSbomFileReturnsFalseForAFifo(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('posix_mkfifo() is not available on this platform');
+        }
+
+        $filePath = $this->tempOutputDir . '/pipe.json';
+        self::assertTrue(posix_mkfifo($filePath, 0o600));
+
+        self::assertFalse($this->subject->isValidSbomFile($filePath));
+    }
+
+    #[Test]
     public function parseFromFileThrowsExceptionForFileTooLarge(): void
     {
         $maxFileSize = 256;
@@ -670,8 +709,67 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
-    public function parseFromArrayHydratesLicenseChoices(): void
+    public function parseFromArrayHydratesLicenseObjects(): void
     {
+        $bom = $this->subject->parseFromArray([
+            'bomFormat' => 'CycloneDX',
+            'specVersion' => '1.7',
+            'components' => [
+                [
+                    'type' => 'library',
+                    'name' => 'licensed-component',
+                    'licenses' => [
+                        [
+                            'license' => ['id' => 'MIT'],
+                        ],
+                        [
+                            'license' => ['name' => 'Custom License'],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $licenses = $bom->components[0]->licenses ?? [];
+
+        self::assertCount(2, $licenses);
+        self::assertNotNull($licenses[0]->license);
+        self::assertSame('MIT', $licenses[0]->license->id);
+        self::assertFalse($licenses[0]->hasExpression());
+        self::assertNotNull($licenses[1]->license);
+        self::assertSame('Custom License', $licenses[1]->license->name);
+    }
+
+    #[Test]
+    public function parseFromArrayHydratesLicenseExpression(): void
+    {
+        $bom = $this->subject->parseFromArray([
+            'bomFormat' => 'CycloneDX',
+            'specVersion' => '1.7',
+            'components' => [
+                [
+                    'type' => 'library',
+                    'name' => 'licensed-component',
+                    'licenses' => [
+                        ['expression' => 'Apache-2.0 OR MIT'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $licenses = $bom->components[0]->licenses ?? [];
+
+        self::assertCount(1, $licenses);
+        self::assertTrue($licenses[0]->hasExpression());
+        self::assertSame('Apache-2.0 OR MIT', $licenses[0]->expression);
+        self::assertNull($licenses[0]->license);
+    }
+
+    #[Test]
+    public function parseFromArrayToleratesMixedLicenseChoiceShapes(): void
+    {
+        // The schema forbids mixing license objects and an expression in one
+        // list. The parser maps each entry on its own and accepts it anyway.
         $bom = $this->subject->parseFromArray([
             'bomFormat' => 'CycloneDX',
             'specVersion' => '1.7',
@@ -1803,6 +1901,42 @@ final class CycloneDxParserTest extends TestCase
         yield 'offset in hours only' => ['2026-10-01T09:15:00+02'];
         yield 'time zone abbreviation' => ['2026-10-01T09:15:00GMT'];
         yield 'trailing text' => ['2026-10-01T09:15:00Z trailing'];
+        yield 'NUL byte at the start' => ["\0" . '2026-10-01T09:15:00Z'];
+        yield 'NUL byte before the offset' => ['2026-10-01T09:15:00' . "\0" . 'Z'];
+        yield 'NUL byte at the end' => ['2026-10-01T09:15:00Z' . "\0"];
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function nulByteTimestampDocumentProvider(): \Generator
+    {
+        $nulTimestamp = '"2026-10-01T09:15:00\\u0000Z"';
+
+        yield 'metadata.timestamp' => [
+            '{"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"timestamp":' . $nulTimestamp . '}}',
+            'metadata.timestamp',
+        ];
+        yield 'vulnerabilities[].published' => [
+            '{"bomFormat":"CycloneDX","specVersion":"1.6","vulnerabilities":[{"id":"CVE-2026-0001","published":' . $nulTimestamp . '}]}',
+            'vulnerabilities.0.published',
+        ];
+        yield 'vulnerabilities[].analysis.firstIssued' => [
+            '{"bomFormat":"CycloneDX","specVersion":"1.6","vulnerabilities":[{"id":"CVE-2026-0001","analysis":{"firstIssued":' . $nulTimestamp . '}}]}',
+            'vulnerabilities.0.analysis.firstIssued',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('nulByteTimestampDocumentProvider')]
+    public function parseFromJsonRejectsANulByteInAnyTimestampAsAParseError(string $json, string $expectedPath): void
+    {
+        try {
+            $this->subject->parseFromJson($json);
+            self::fail('Expected an SbomParseException.');
+        } catch (SbomParseException $exception) {
+            self::assertSame([$expectedPath], array_map(static fn (ParseErrorDetail $detail): string => $detail->path, $exception->details));
+        }
     }
 
     #[Test]
