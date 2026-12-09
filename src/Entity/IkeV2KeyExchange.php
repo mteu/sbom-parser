@@ -32,6 +32,9 @@ namespace mteu\SbomParser\Entity;
  */
 final readonly class IkeV2KeyExchange
 {
+    /**
+     * @phpstan-pure
+     */
     public function __construct(
         public ?int $group = null,
         public ?string $algorithm = null,

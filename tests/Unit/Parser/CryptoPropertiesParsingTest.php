@@ -96,7 +96,7 @@ final class CryptoPropertiesParsingTest extends TestCase
     #[Test]
     public function certificateStateKeepsBothThePredefinedAndTheCustomChoice(): void
     {
-        $states = self::cryptoPropertiesOf('1.7', 'certificate-example')->certificateProperties?->certificateState ?? [];
+        $states = self::cryptoPropertiesOf('1.7', 'certificate-example')->certificateProperties->certificateState ?? [];
 
         self::assertCount(2, $states);
 
@@ -113,7 +113,7 @@ final class CryptoPropertiesParsingTest extends TestCase
     #[Test]
     public function certificateExtensionsKeepBothTheCommonAndTheCustomChoice(): void
     {
-        $extensions = self::cryptoPropertiesOf('1.7', 'certificate-example')->certificateProperties?->certificateExtensions ?? [];
+        $extensions = self::cryptoPropertiesOf('1.7', 'certificate-example')->certificateProperties->certificateExtensions ?? [];
 
         self::assertCount(2, $extensions);
 
@@ -259,6 +259,7 @@ final class CryptoPropertiesParsingTest extends TestCase
 
     /**
      * @param array<string, mixed> $cryptoProperties
+     * @param non-empty-string $expectedMessageStart
      */
     #[Test]
     #[DataProvider('invalidCryptoPropertiesProvider')]

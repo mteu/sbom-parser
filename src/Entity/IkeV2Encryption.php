@@ -32,6 +32,9 @@ namespace mteu\SbomParser\Entity;
  */
 final readonly class IkeV2Encryption
 {
+    /**
+     * @phpstan-pure
+     */
     public function __construct(
         public ?string $name = null,
         public ?int $keyLength = null,
