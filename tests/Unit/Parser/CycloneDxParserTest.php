@@ -397,6 +397,45 @@ final class CycloneDxParserTest extends TestCase
     }
 
     #[Test]
+    public function parseFromFileRejectsAFifoWithoutBlocking(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('posix_mkfifo() is not available on this platform');
+        }
+
+        $filePath = $this->tempOutputDir . '/pipe.json';
+        self::assertTrue(posix_mkfifo($filePath, 0o600));
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage("Not a regular file: $filePath");
+        $this->subject->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function parseFromFileRejectsADirectoryWithAJsonName(): void
+    {
+        $filePath = $this->tempOutputDir . '/directory.json';
+        mkdir($filePath);
+
+        $this->expectException(SbomParseException::class);
+        $this->expectExceptionMessage("Not a regular file: $filePath");
+        $this->subject->parseFromFile($filePath);
+    }
+
+    #[Test]
+    public function isValidSbomFileReturnsFalseForAFifo(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('posix_mkfifo() is not available on this platform');
+        }
+
+        $filePath = $this->tempOutputDir . '/pipe.json';
+        self::assertTrue(posix_mkfifo($filePath, 0o600));
+
+        self::assertFalse($this->subject->isValidSbomFile($filePath));
+    }
+
+    #[Test]
     public function parseFromFileThrowsExceptionForFileTooLarge(): void
     {
         $maxFileSize = 256;
@@ -1862,6 +1901,42 @@ final class CycloneDxParserTest extends TestCase
         yield 'offset in hours only' => ['2026-10-01T09:15:00+02'];
         yield 'time zone abbreviation' => ['2026-10-01T09:15:00GMT'];
         yield 'trailing text' => ['2026-10-01T09:15:00Z trailing'];
+        yield 'NUL byte at the start' => ["\0" . '2026-10-01T09:15:00Z'];
+        yield 'NUL byte before the offset' => ['2026-10-01T09:15:00' . "\0" . 'Z'];
+        yield 'NUL byte at the end' => ['2026-10-01T09:15:00Z' . "\0"];
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function nulByteTimestampDocumentProvider(): \Generator
+    {
+        $nulTimestamp = '"2026-10-01T09:15:00\\u0000Z"';
+
+        yield 'metadata.timestamp' => [
+            '{"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"timestamp":' . $nulTimestamp . '}}',
+            'metadata.timestamp',
+        ];
+        yield 'vulnerabilities[].published' => [
+            '{"bomFormat":"CycloneDX","specVersion":"1.6","vulnerabilities":[{"id":"CVE-2026-0001","published":' . $nulTimestamp . '}]}',
+            'vulnerabilities.0.published',
+        ];
+        yield 'vulnerabilities[].analysis.firstIssued' => [
+            '{"bomFormat":"CycloneDX","specVersion":"1.6","vulnerabilities":[{"id":"CVE-2026-0001","analysis":{"firstIssued":' . $nulTimestamp . '}}]}',
+            'vulnerabilities.0.analysis.firstIssued',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('nulByteTimestampDocumentProvider')]
+    public function parseFromJsonRejectsANulByteInAnyTimestampAsAParseError(string $json, string $expectedPath): void
+    {
+        try {
+            $this->subject->parseFromJson($json);
+            self::fail('Expected an SbomParseException.');
+        } catch (SbomParseException $exception) {
+            self::assertSame([$expectedPath], array_map(static fn (ParseErrorDetail $detail): string => $detail->path, $exception->details));
+        }
     }
 
     #[Test]

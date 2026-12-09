@@ -47,6 +47,10 @@ final readonly class CycloneDxParser implements Parser
 
     private const int JSON_MAX_DEPTH = 64;
 
+    private const int FILE_TYPE_MASK = 0o170000;
+
+    private const int REGULAR_FILE_TYPE = 0o100000;
+
     private const array SCHEMA_KEY_ALIASES = [
         'bom-ref' => 'bomRef',
         'mime-type' => 'mimeType',
@@ -72,8 +76,6 @@ final readonly class CycloneDxParser implements Parser
 
     public function parseFromFile(string $filePath): Bom
     {
-        $this->validateSbomPath($filePath);
-
         $content = $this->readFile($filePath);
         $data = $this->decodeJson($content);
         unset($content);
@@ -191,6 +193,11 @@ final readonly class CycloneDxParser implements Parser
      */
     private static function parseTimestamp(string $value): \DateTimeImmutable
     {
+        // createFromFormat() throws a \ValueError on a NUL byte instead of returning false, and Valinor lets it through.
+        if (str_contains($value, "\0")) {
+            throw self::invalidTimestamp();
+        }
+
         $dateTime = substr($value, 0, 19);
         $offset = substr($value, 19);
         $microseconds = '000000';
@@ -240,7 +247,6 @@ final readonly class CycloneDxParser implements Parser
     public function isValidSbomFile(string $filePath): bool
     {
         try {
-            $this->validateSbomPath($filePath);
             $content = $this->readFile($filePath);
 
             return $this->isValidSbomJson($content);
@@ -250,22 +256,75 @@ final readonly class CycloneDxParser implements Parser
     }
 
     /**
+     * The file is opened once, and every later check and the read go through that handle. A name checked first and
+     * opened later can be swapped for a symlink or a FIFO in between.
+     *
      * @throws SbomParseException
      */
     private function readFile(string $filePath): string
     {
-        if (!file_exists($filePath)) {
+        $resolvedFilePath = $this->resolveSbomPath($filePath);
+        $handle = $this->openRegularFile($filePath, $resolvedFilePath);
+
+        try {
+            return $this->readWithinSizeLimit($handle, $filePath);
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * @return resource
+     * @throws SbomParseException
+     */
+    private function openRegularFile(string $filePath, string $resolvedFilePath)
+    {
+        if (!file_exists($resolvedFilePath)) {
             throw SbomParseException::validationFailed(sprintf('File not found: %s', $filePath));
         }
 
-        if (!is_readable($filePath)) {
+        if (!is_readable($resolvedFilePath)) {
             throw SbomParseException::validationFailed(sprintf('File not readable: %s', $filePath));
         }
 
-        $fileSize = filesize($filePath);
-        if ($fileSize === false) {
+        // "n" opens with O_NONBLOCK, so a FIFO cannot block the open. It is rejected right after.
+        $handle = fopen($resolvedFilePath, 'rbn');
+        if ($handle === false) {
+            throw SbomParseException::validationFailed(sprintf('Could not read file: %s', $filePath));
+        }
+
+        $openedFile = fstat($handle);
+        if ($openedFile === false || ($openedFile['mode'] & self::FILE_TYPE_MASK) !== self::REGULAR_FILE_TYPE) {
+            fclose($handle);
+            throw SbomParseException::validationFailed(sprintf('Not a regular file: %s', $filePath));
+        }
+
+        // lstat() does not follow a symlink in the last segment. A file swapped for a symlink after the path was
+        // resolved therefore has a different inode than the file that was opened.
+        $checkedFile = lstat($resolvedFilePath);
+        if ($checkedFile === false
+            || $checkedFile['dev'] !== $openedFile['dev']
+            || $checkedFile['ino'] !== $openedFile['ino']
+        ) {
+            fclose($handle);
+            throw SbomParseException::validationFailed(sprintf('File changed while it was opened: %s', $filePath));
+        }
+
+        return $handle;
+    }
+
+    /**
+     * @param resource $handle
+     * @throws SbomParseException
+     */
+    private function readWithinSizeLimit($handle, string $filePath): string
+    {
+        $openedFile = fstat($handle);
+        if ($openedFile === false) {
             throw SbomParseException::validationFailed(sprintf('Could not determine file size: %s', $filePath));
         }
+
+        $fileSize = $openedFile['size'];
 
         if ($fileSize > $this->options->maxFileSize) {
             throw SbomParseException::validationFailed(
@@ -273,7 +332,8 @@ final readonly class CycloneDxParser implements Parser
             );
         }
 
-        $content = file_get_contents($filePath);
+        // Reading no more than the size checked above keeps a file that grows in the meantime under the cap.
+        $content = stream_get_contents($handle, $fileSize);
         if ($content === false) {
             throw SbomParseException::validationFailed(sprintf('Could not read file: %s', $filePath));
         }
@@ -331,11 +391,10 @@ final readonly class CycloneDxParser implements Parser
     }
 
     /**
-     * Validate that SBOM path is secure and accessible
-     *
+     * @return string The path with its directory resolved, which is the path to open
      * @throws SbomParseException
      */
-    private function validateSbomPath(string $sbomFilePath): void
+    private function resolveSbomPath(string $sbomFilePath): string
     {
         if (!$this->isAbsolutePath($sbomFilePath)) {
             throw SbomParseException::validationFailed('SBOM file path must be absolute');
@@ -378,6 +437,8 @@ final readonly class CycloneDxParser implements Parser
         if (!in_array($extension, $allowedExtensions, true)) {
             throw SbomParseException::validationFailed('SBOM file must have .json extension');
         }
+
+        return $expectedRealPath;
     }
 
     /**

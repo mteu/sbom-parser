@@ -186,6 +186,14 @@ $parser = new CycloneDxParser(
 
 `parseFromFile` and `isValidSbomFile` enforce a default cap of 10 MiB (`CycloneDxParserOptions::DEFAULT_MAX_FILE_SIZE`). Raise it by configuring `maxFileSize` on the options DTO as shown above.
 
+### Regular files only
+
+`parseFromFile` and `isValidSbomFile` read regular files only. A FIFO, a device
+or a directory is rejected, even with a `.json` name. The file is opened once,
+and every check after that is made on the open file. Swapping the file for a
+symlink while the parser runs therefore does not get around
+`allowedBaseDirectories` or the size limit.
+
 ### Max node limit
 
 `parseFromArray` enforces a default maximum total node count in the decoded SBOM tree of `1_000_000` nodes to parsed (`CycloneDxParserOptions::DEFAULT_MAX_NODES`). Raise it by configuring `maxNodes` on the options DTO as shown above.
